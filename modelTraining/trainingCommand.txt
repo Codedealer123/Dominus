@@ -1,0 +1,1 @@
+python lora_adapter.py --base_model HuggingFaceTB/SmolLM2-135M-Instruct --data ./smollm2_dataset.jsonl --output_dir output --epochs 10 --grad_accum 4 --lr 0.0002 --max_seq_len 512 --lora_r 8 --lora_alpha 16 --lora_dropout 0.05

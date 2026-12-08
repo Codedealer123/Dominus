@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Needle 3 Tool Maker</title>
+<style>
+:root{
+  --bg:#0f1115; --panel:#171a21; --panel2:#1e222c; --border:#2a2f3a;
+  --text:#e6e8ec; --muted:#8b93a3; --accent:#5b8cff; --accent2:#3a6bff;
+  --danger:#ff5d7a; --ok:#39d98a; --warn:#ffb648; --mono:'SFMono-Regular',Consolas,Menlo,monospace;
+  color-scheme: dark;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+header{
+  padding:14px 18px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  position:sticky;top:0;background:rgba(15,17,21,.92);backdrop-filter:blur(6px);z-index:5;
+  padding-top:calc(14px + env(safe-area-inset-top,0px));
+}
+header h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.2px}
+header h1 span{color:var(--accent)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+button{
+  background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;
+  padding:7px 12px;font-size:13px;cursor:pointer;transition:.15s;
+}
+button:hover{border-color:var(--accent);color:#fff}
+button.primary{background:var(--accent2);border-color:var(--accent2);color:#fff}
+button.primary:hover{background:var(--accent)}
+button.danger{color:var(--danger);border-color:#3a2530}
+button.danger:hover{border-color:var(--danger)}
+button.small{padding:4px 8px;font-size:12px}
+main{display:flex;height:calc(100% - 60px);overflow:hidden}
+@media (max-width:860px){ main{flex-direction:column;height:auto;} }
+.pane{overflow-y:auto;padding:16px}
+#editorPane{flex:1 1 55%;border-right:1px solid var(--border)}
+#jsonPane{flex:1 1 45%;display:flex;flex-direction:column;background:var(--panel)}
+@media (max-width:860px){ #editorPane{border-right:none;border-bottom:1px solid var(--border);} }
+.tool-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tool-tab{
+  padding:6px 10px;border-radius:7px;background:var(--panel2);border:1px solid var(--border);
+  cursor:pointer;font-size:13px;color:var(--muted);
+}
+.tool-tab.active{border-color:var(--accent);color:#fff;background:#202a44}
+.card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+label{font-size:12px;color:var(--muted);display:block;margin:8px 0 4px}
+input[type=text],input[type=number],textarea,select{
+  width:100%;background:#11141a;border:1px solid var(--border);color:var(--text);
+  border-radius:7px;padding:7px 9px;font-size:13px;font-family:inherit;
+}
+input[type=checkbox]{accent-color:var(--accent);margin-right:6px}
+textarea{resize:vertical;font-family:var(--mono)}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.param{border:1px solid var(--border);border-radius:9px;padding:10px;margin-bottom:10px;background:#141821}
+.param-head{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.param-head input[type=text]{flex:1}
+.pill{font-size:10px;padding:2px 6px;border-radius:999px;background:#242a38;color:var(--muted);border:1px solid var(--border)}
+.nested{margin-left:14px;border-left:2px solid var(--border);padding-left:12px;margin-top:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.muted{color:var(--muted);font-size:12px}
+#jsonOut{flex:1;min-height:300px;white-space:pre;overflow:auto;background:#0c0e12;
+  border:1px solid var(--border);border-radius:10px;padding:12px;font-family:var(--mono);font-size:12.5px;line-height:1.5}
+#rawEditor{flex:1;min-height:300px}
+.tabs2{display:flex;gap:6px;margin-bottom:10px}
+.tabs2 button.active{border-color:var(--accent);color:#fff}
+.status{font-size:12px;padding:8px 10px;border-radius:7px;margin-bottom:10px;display:none}
+.status.ok{display:block;background:#0d2a1d;color:var(--ok);border:1px solid #1d4a34}
+.status.err{display:block;background:#2a1216;color:var(--danger);border:1px solid #4a1d26;white-space:pre-wrap}
+.flexend{display:flex;justify-content:flex-end;gap:8px}
+.inline-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);margin-top:6px}
+hr.sep{border:none;border-top:1px solid var(--border);margin:12px 0}
+.copybtn{position:relative}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#2a2f3a;border-radius:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Needle<span>3</span> Tool Maker</h1>
+  <div class="toolbar">
+    <button id="addToolBtn" class="primary">+ Add Tool</button>
+    <label class="button small" style="display:inline-flex;align-items:center;cursor:pointer;">
+      Import <input id="importFile" type="file" accept="application/json,.json" style="display:none">
+    </label>
+    <button id="exportBtn">Export JSON</button>
+    <button id="copyBtn">Copy JSON</button>
+    <button id="clearBtn" class="danger">Clear All</button>
+  </div>
+</header>
+<main>
+  <section class="pane" id="editorPane"></section>
+  <section class="pane" id="jsonPane">
+    <div class="tabs2">
+      <button id="viewLiveBtn" class="active small">Live Output</button>
+      <button id="viewRawBtn" class="small">Raw JSON Editor</button>
+    </div>
+    <div id="statusBox" class="status"></div>
+    <pre id="jsonOut"></pre>
+    <textarea id="rawEditor" style="display:none"></textarea>
+    <div class="flexend" id="rawActions" style="display:none;margin-top:8px">
+      <button id="applyRawBtn" class="primary small">Apply to Editor</button>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ---------- Data model ----------
+tool = { name, description, triggers:[string], parameters: schemaNode(object) }
+schemaNode (property or root) = {
+  type: 'string'|'number'|'integer'|'boolean'|'object'|'array',
+  description, enum:[...], default, format, pattern,
+  minimum, maximum, multipleOf,
+  minLength, maxLength,
+  minItems, maxItems, uniqueItems,
+  items: schemaNode (for array),
+  properties: [{name, required, schema}] (for object)
+}
+*/
+let state = { tools: [], activeTool: 0 };
+
+function newParamSchema(type){
+  return { type: type || 'string' };
+}
+function newTool(){
+  return {
+    name: 'new_tool',
+    description: '',
+    triggers: [],
+    parameters: { type:'object', properties: [] }
+  };
+}
+function newProp(name){
+  return { name: name || 'param', required: false, schema: newParamSchema('string') };
+}
+
+state.tools.push(newTool());
+
+/* ---------- Build JSON output ---------- */
+function schemaToJSON(s){
+  const o = {};
+  o.type = s.type;
+  if (s.description) o.description = s.description;
+  if (s.enum && s.enum.length) o.enum = s.enum.slice();
+  if (s.default !== undefined && s.default !== '') {
+    o.default = coerceDefault(s.type, s.default);
+  }
+  if (s.type === 'string'){
+    if (s.format) o.format = s.format;
+    if (s.pattern) o.pattern = s.pattern;
+    if (s.minLength !== undefined && s.minLength !== '') o.minLength = Number(s.minLength);
+    if (s.maxLength !== undefined && s.maxLength !== '') o.maxLength = Number(s.maxLength);
+  }
+  if (s.type === 'number' || s.type === 'integer'){
+    if (s.minimum !== undefined && s.minimum !== '') o.minimum = Number(s.minimum);
+    if (s.maximum !== undefined && s.maximum !== '') o.maximum = Number(s.maximum);
+    if (s.multipleOf !== undefined && s.multipleOf !== '') o.multipleOf = Number(s.multipleOf);
+  }
+  if (s.type === 'array'){
+    if (s.minItems !== undefined && s.minItems !== '') o.minItems = Number(s.minItems);
+    if (s.maxItems !== undefined && s.maxItems !== '') o.maxItems = Number(s.maxItems);
+    if (s.uniqueItems) o.uniqueItems = true;
+    o.items = schemaToJSON(s.items || newParamSchema('string'));
+  }
+  if (s.type === 'object'){
+    const props = {};
+    const required = [];
+    (s.properties||[]).forEach(p=>{
+      props[p.name] = schemaToJSON(p.schema);
+      if (p.required) required.push(p.name);
+    });
+    o.properties = props;
+    if (required.length) o.required = required;
+  }
+  return o;
+}
+function coerceDefault(type, val){
+  if (type==='number' || type==='integer') return Number(val);
+  if (type==='boolean') return val === true || val === 'true';
+  return val;
+}
+function buildFullJSON(){
+  return state.tools.map(t=>{
+    const o = { name: t.name, description: t.description, parameters: schemaToJSON(t.parameters) };
+    if (t.triggers && t.triggers.filter(x=>x.trim()).length){
+      o.triggers = t.triggers.filter(x=>x.trim());
+    }
+    return o;
+  });
+}
+
+/* ---------- Validation ---------- */
+function validate(json){
+  const errs = [];
+  if (!Array.isArray(json)) { errs.push('Root must be an array of tools.'); return errs; }
+  const names = new Set();
+  json.forEach((t,i)=>{
+    const tag = `Tool #${i+1}`;
+    if (!t.name || typeof t.name !== 'string') errs.push(`${tag}: missing "name".`);
+    else if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(t.name)) errs.push(`${tag}: "name" should be a valid identifier.`);
+    else if (names.has(t.name)) errs.push(`${tag}: duplicate tool name "${t.name}".`);
+    else names.add(t.name);
+    if (!t.description || typeof t.description !== 'string') errs.push(`${tag}: missing "description".`);
+    if (!t.parameters || t.parameters.type !== 'object') errs.push(`${tag}: "parameters" must be a JSON Schema object.`);
+    else validateSchema(t.parameters, `${tag}.parameters`, errs);
+    if (t.triggers && !Array.isArray(t.triggers)) errs.push(`${tag}: "triggers" must be an array of strings.`);
+  });
+  return errs;
+}
+function validateSchema(s, path, errs){
+  const validTypes = ['string','number','integer','boolean','object','array'];
+  if (!validTypes.includes(s.type)) errs.push(`${path}: invalid type "${s.type}".`);
+  if (s.type === 'object'){
+    const props = s.properties || {};
+    Object.keys(props).forEach(k=>validateSchema(props[k], `${path}.properties.${k}`, errs));
+    if (s.required){
+      s.required.forEach(r=>{ if(!(r in props)) errs.push(`${path}: required field "${r}" not in properties.`); });
+    }
+  }
+  if (s.type === 'array'){
+    if (!s.items) errs.push(`${path}: array missing "items".`);
+    else validateSchema(s.items, `${path}.items`, errs);
+  }
+}
+
+/* ---------- Rendering: Editor ---------- */
+const editorPane = document.getElementById('editorPane');
+
+function render(){
+  renderEditor();
+  renderLiveJSON();
+}
+
+function renderEditor(){
+  if (state.activeTool >= state.tools.length) state.activeTool = Math.max(0, state.tools.length-1);
+  let html = '<div class="tool-tabs">';
+  state.tools.forEach((t,i)=>{
+    html += `<div class="tool-tab ${i===state.activeTool?'active':''}" data-tabidx="${i}">${escapeHtml(t.name||'(unnamed)')}</div>`;
+  });
+  html += '</div>';
+  editorPane.innerHTML = html;
+
+  if (!state.tools.length){
+    editorPane.innerHTML += '<p class="muted">No tools yet. Click "+ Add Tool" to start.</p>';
+    return;
+  }
+  const t = state.tools[state.activeTool];
+  const card = document.createElement('div');
+  card.innerHTML = `
+    <div class="card">
+      <h3>Tool Definition</h3>
+      <label>Name</label>
+      <input type="text" id="toolName" value="${escapeAttr(t.name)}">
+      <label>Description</label>
+      <textarea id="toolDesc" rows="2">${escapeHtml(t.description)}</textarea>
+      <label>Triggers (regex, one per line) — optional</label>
+      <textarea id="toolTriggers" rows="2" placeholder="\\b(turn|switch)\\b.*\\b(on|off)\\b">${escapeHtml((t.triggers||[]).join('\n'))}</textarea>
+      <div class="flexend" style="margin-top:10px">
+        <button id="dupToolBtn" class="small">Duplicate</button>
+        <button id="delToolBtn" class="danger small">Delete Tool</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Parameters</h3>
+      <div id="paramsRoot"></div>
+      <button id="addParamBtn" class="small primary" style="margin-top:6px">+ Add Parameter</button>
+    </div>
+  `;
+  editorPane.appendChild(card);
+
+  document.getElementById('toolName').oninput = e=>{ t.name = e.target.value; update(); renderTabsOnly(); };
+  document.getElementById('toolDesc').oninput = e=>{ t.description = e.target.value; update(); };
+  document.getElementById('toolTriggers').oninput = e=>{ t.triggers = e.target.value.split('\n'); update(); };
+  document.getElementById('delToolBtn').onclick = ()=>{ state.tools.splice(state.activeTool,1); render(); };
+  document.getElementById('dupToolBtn').onclick = ()=>{
+    const copy = JSON.parse(JSON.stringify(t));
+    copy.name = t.name + '_copy';
+    state.tools.splice(state.activeTool+1,0,copy);
+    state.activeTool++;
+    render();
+  };
+  document.getElementById('addParamBtn').onclick = ()=>{
+    t.parameters.properties.push(newProp('param'+(t.parameters.properties.length+1)));
+    render();
+  };
+
+  const paramsRoot = document.getElementById('paramsRoot');
+  renderPropertiesList(paramsRoot, t.parameters.properties);
+
+  editorPane.querySelectorAll('.tool-tab').forEach(el=>{
+    el.onclick = ()=>{ state.activeTool = Number(el.dataset.tabidx); render(); };
+  });
+}
+
+function renderTabsOnly(){
+  editorPane.querySelectorAll('.tool-tab').forEach((el,i)=>{
+    el.textContent = state.tools[i].name || '(unnamed)';
+  });
+}
+
+function renderPropertiesList(container, props, depth){
+  depth = depth||0;
+  container.innerHTML='';
+  props.forEach((p,idx)=>{
+    container.appendChild(renderParamCard(p, props, idx, depth));
+  });
+}
+
+function renderParamCard(p, siblings, idx, depth){
+  const wrap = document.createElement('div');
+  wrap.className = 'param';
+  const schema = p.schema;
+  wrap.innerHTML = `
+    <div class="param-head">
+      <input type="text" class="pname" value="${escapeAttr(p.name)}" placeholder="field name">
+      <select class="ptype">
+        ${['string','number','integer','boolean','object','array'].map(t=>`<option value="${t}" ${schema.type===t?'selected':''}>${t}</option>`).join('')}
+      </select>
+      <label class="inline-check" style="margin:0"><input type="checkbox" class="preq" ${p.required?'checked':''}>required</label>
+      <button class="small up">↑</button>
+      <button class="small down">↓</button>
+      <button class="small danger del">✕</button>
+    </div>
+    <label>Description</label>
+    <input type="text" class="pdesc" value="${escapeAttr(schema.description||'')}">
+    <div class="fields"></div>
+  `;
+  wrap.querySelector('.pname').oninput = e=>{ p.name=e.target.value; update(); };
+  wrap.querySelector('.preq').onchange = e=>{ p.required=e.target.checked; update(); };
+  wrap.querySelector('.pdesc').oninput = e=>{ schema.description=e.target.value; update(); };
+  wrap.querySelector('.ptype').onchange = e=>{
+    const newType = e.target.value;
+    p.schema = newParamSchema(newType);
+    p.schema.description = schema.description;
+    render();
+  };
+  wrap.querySelector('.del').onclick = ()=>{ siblings.splice(idx,1); render(); };
+  wrap.querySelector('.up').onclick = ()=>{ if(idx>0){ [siblings[idx-1],siblings[idx]]=[siblings[idx],siblings[idx-1]]; render(); } };
+  wrap.querySelector('.down').onclick = ()=>{ if(idx<siblings.length-1){ [siblings[idx+1],siblings[idx]]=[siblings[idx],siblings[idx+1]]; render(); } };
+
+  const fields = wrap.querySelector('.fields');
+  fields.appendChild(renderTypeFields(schema, depth));
+  return wrap;
+}
+
+function renderTypeFields(schema, depth){
+  const div = document.createElement('div');
+  if (schema.type === 'string'){
+    div.innerHTML = `
+      <div class="grid3">
+        <div><label>Format</label>
+          <select class="f-format">
+            <option value="">(none)</option>
+            ${['date','date-time','time','email','uri','uuid','hostname','ipv4','ipv6'].map(f=>`<option value="${f}" ${schema.format===f?'selected':''}>${f}</option>`).join('')}
+          </select>
+        </div>
+        <div><label>Min length</label><input type="number" class="f-minlen" value="${schema.minLength??''}"></div>
+        <div><label>Max length</label><input type="number" class="f-maxlen" value="${schema.maxLength??''}"></div>
+      </div>
+      <label>Pattern (regex)</label><input type="text" class="f-pattern" value="${escapeAttr(schema.pattern||'')}">
+      <label>Enum values (comma-separated)</label><input type="text" class="f-enum" value="${escapeAttr((schema.enum||[]).join(', '))}">
+      <label>Default</label><input type="text" class="f-default" value="${escapeAttr(schema.default??'')}">
+    `;
+    div.querySelector('.f-format').onchange = e=>{ schema.format = e.target.value||undefined; update(); };
+    div.querySelector('.f-minlen').oninput = e=>{ schema.minLength = e.target.value; update(); };
+    div.querySelector('.f-maxlen').oninput = e=>{ schema.maxLength = e.target.value; update(); };
+    div.querySelector('.f-pattern').oninput = e=>{ schema.pattern = e.target.value; update(); };
+    div.querySelector('.f-enum').oninput = e=>{ schema.enum = e.target.value.split(',').map(s=>s.trim()).filter(Boolean); update(); };
+    div.querySelector('.f-default').oninput = e=>{ schema.default = e.target.value; update(); };
+  }
+  else if (schema.type === 'number' || schema.type === 'integer'){
+    div.innerHTML = `
+      <div class="grid3">
+        <div><label>Minimum</label><input type="number" class="f-min" value="${schema.minimum??''}"></div>
+        <div><label>Maximum</label><input type="number" class="f-max" value="${schema.maximum??''}"></div>
+        <div><label>Multiple of</label><input type="number" class="f-mult" value="${schema.multipleOf??''}"></div>
+      </div>
+      <label>Enum values (comma-separated)</label><input type="text" class="f-enum" value="${escapeAttr((schema.enum||[]).join(', '))}">
+      <label>Default</label><input type="number" class="f-default" value="${schema.default??''}">
+    `;
+    div.querySelector('.f-min').oninput = e=>{ schema.minimum = e.target.value; update(); };
+    div.querySelector('.f-max').oninput = e=>{ schema.maximum = e.target.value; update(); };
+    div.querySelector('.f-mult').oninput = e=>{ schema.multipleOf = e.target.value; update(); };
+    div.querySelector('.f-enum').oninput = e=>{ schema.enum = e.target.value.split(',').map(s=>s.trim()).filter(Boolean).map(Number); update(); };
+    div.querySelector('.f-default').oninput = e=>{ schema.default = e.target.value; update(); };
+  }
+  else if (schema.type === 'boolean'){
+    div.innerHTML = `
+      <label>Default</label>
+      <select class="f-default">
+        <option value="">(none)</option>
+        <option value="true" ${schema.default===true?'selected':''}>true</option>
+        <option value="false" ${schema.default===false?'selected':''}>false</option>
+      </select>
+    `;
+    div.querySelector('.f-default').onchange = e=>{
+      schema.default = e.target.value === '' ? undefined : (e.target.value==='true');
+      update();
+    };
+  }
+  else if (schema.type === 'array'){
+    div.innerHTML = `
+      <div class="grid3">
+        <div><label>Min items</label><input type="number" class="f-minitems" value="${schema.minItems??''}"></div>
+        <div><label>Max items</label><input type="number" class="f-maxitems" value="${schema.maxItems??''}"></div>
+        <div><label class="inline-check" style="margin-top:22px"><input type="checkbox" class="f-unique" ${schema.uniqueItems?'checked':''}> unique items</label></div>
+      </div>
+      <label class="muted">Items schema</label>
+      <div class="nested"><div class="item-schema-container"></div></div>
+    `;
+    div.querySelector('.f-minitems').oninput = e=>{ schema.minItems = e.target.value; update(); };
+    div.querySelector('.f-maxitems').oninput = e=>{ schema.maxItems = e.target.value; update(); };
+    div.querySelector('.f-unique').onchange = e=>{ schema.uniqueItems = e.target.checked; update(); };
+    if (!schema.items) schema.items = newParamSchema('string');
+    const itemsContainer = div.querySelector('.item-schema-container');
+    itemsContainer.appendChild(renderItemsEditor(schema));
+  }
+  else if (schema.type === 'object'){
+    schema.properties = schema.properties || [];
+    div.innerHTML = `
+      <div class="nested"><div class="obj-props"></div>
+      <button class="small primary add-obj-prop" style="margin-top:6px">+ Add Field</button></div>
+    `;
+    const objProps = div.querySelector('.obj-props');
+    renderPropertiesList(objProps, schema.properties, (depth||0)+1);
+    div.querySelector('.add-obj-prop').onclick = ()=>{
+      schema.properties.push(newProp('field'+(schema.properties.length+1)));
+      render();
+    };
+  }
+  return div;
+}
+
+function renderItemsEditor(arraySchema){
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<label>Item type</label>
+    <select class="item-type">
+      ${['string','number','integer','boolean','object','array'].map(t=>`<option value="${t}" ${arraySchema.items.type===t?'selected':''}>${t}</option>`).join('')}
+    </select>
+    <div class="item-fields" style="margin-top:6px"></div>`;
+  wrap.querySelector('.item-type').onchange = e=>{
+    arraySchema.items = newParamSchema(e.target.value);
+    render();
+  };
+  wrap.querySelector('.item-fields').appendChild(renderTypeFields(arraySchema.items));
+  return wrap;
+}
+
+/* ---------- JSON pane ---------- */
+let viewMode = 'live';
+function renderLiveJSON(){
+  const json = buildFullJSON();
+  const errs = validate(json);
+  const statusBox = document.getElementById('statusBox');
+  if (errs.length){
+    statusBox.className = 'status err';
+    statusBox.textContent = '⚠ ' + errs.length + ' validation issue(s):\n' + errs.map(e=>'• '+e).join('\n');
+  } else {
+    statusBox.className = 'status ok';
+    statusBox.textContent = '✓ Valid Needle 3 tool schema.';
+  }
+  document.getElementById('jsonOut').textContent = JSON.stringify(json, null, 2);
+  if (document.getElementById('rawEditor').style.display !== 'none'){
+    document.getElementById('rawEditor').value = JSON.stringify(json, null, 2);
+  }
+}
+
+function update(){ renderLiveJSON(); }
+
+/* ---------- Top-level controls ---------- */
+document.getElementById('addToolBtn').onclick = ()=>{
+  state.tools.push(newTool());
+  state.activeTool = state.tools.length-1;
+  render();
+};
+document.getElementById('clearBtn').onclick = ()=>{
+  if (confirm('Remove all tools?')){ state.tools = []; state.activeTool=0; render(); }
+};
+document.getElementById('exportBtn').onclick = ()=>{
+  const blob = new Blob([JSON.stringify(buildFullJSON(), null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'needle3-tools.json'; a.click();
+  URL.revokeObjectURL(url);
+};
+document.getElementById('copyBtn').onclick = async ()=>{
+  const text = JSON.stringify(buildFullJSON(), null, 2);
+  try{ await navigator.clipboard.writeText(text); flashBtn('copyBtn','Copied!'); }
+  catch(e){ flashBtn('copyBtn','Copy failed'); }
+};
+function flashBtn(id,msg){
+  const b = document.getElementById(id); const old = b.textContent;
+  b.textContent = msg; setTimeout(()=>b.textContent=old, 1200);
+}
+document.getElementById('importFile').onchange = (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const data = JSON.parse(reader.result);
+      state.tools = jsonToTools(data);
+      state.activeTool = 0;
+      render();
+    }catch(err){ alert('Invalid JSON file: '+err.message); }
+  };
+  reader.readAsText(file);
+  e.target.value='';
+};
+
+function jsonToSchema(o){
+  const s = { type: o.type };
+  if (o.description) s.description = o.description;
+  if (o.enum) s.enum = o.enum.slice();
+  if (o.default !== undefined) s.default = o.default;
+  if (o.format) s.format = o.format;
+  if (o.pattern) s.pattern = o.pattern;
+  if (o.minLength !== undefined) s.minLength = o.minLength;
+  if (o.maxLength !== undefined) s.maxLength = o.maxLength;
+  if (o.minimum !== undefined) s.minimum = o.minimum;
+  if (o.maximum !== undefined) s.maximum = o.maximum;
+  if (o.multipleOf !== undefined) s.multipleOf = o.multipleOf;
+  if (o.minItems !== undefined) s.minItems = o.minItems;
+  if (o.maxItems !== undefined) s.maxItems = o.maxItems;
+  if (o.uniqueItems) s.uniqueItems = true;
+  if (o.type === 'array') s.items = jsonToSchema(o.items || {type:'string'});
+  if (o.type === 'object'){
+    const required = new Set(o.required||[]);
+    s.properties = Object.keys(o.properties||{}).map(k=>({
+      name:k, required: required.has(k), schema: jsonToSchema(o.properties[k])
+    }));
+  }
+  return s;
+}
+function jsonToTools(data){
+  if (!Array.isArray(data)) throw new Error('Root must be an array');
+  return data.map(t=>({
+    name: t.name||'tool',
+    description: t.description||'',
+    triggers: t.triggers || [],
+    parameters: jsonToSchema(t.parameters || {type:'object', properties:{}})
+  }));
+}
+
+/* Raw editor toggle */
+document.getElementById('viewLiveBtn').onclick = ()=>{
+  viewMode='live';
+  document.getElementById('viewLiveBtn').classList.add('active');
+  document.getElementById('viewRawBtn').classList.remove('active');
+  document.getElementById('jsonOut').style.display='block';
+  document.getElementById('rawEditor').style.display='none';
+  document.getElementById('rawActions').style.display='none';
+};
+document.getElementById('viewRawBtn').onclick = ()=>{
+  viewMode='raw';
+  document.getElementById('viewRawBtn').classList.add('active');
+  document.getElementById('viewLiveBtn').classList.remove('active');
+  document.getElementById('jsonOut').style.display='none';
+  document.getElementById('rawEditor').style.display='block';
+  document.getElementById('rawActions').style.display='flex';
+  document.getElementById('rawEditor').value = JSON.stringify(buildFullJSON(), null, 2);
+};
+document.getElementById('applyRawBtn').onclick = ()=>{
+  try{
+    const data = JSON.parse(document.getElementById('rawEditor').value);
+    state.tools = jsonToTools(data);
+    state.activeTool = 0;
+    render();
+    flashBtn('applyRawBtn','Applied ✓');
+  }catch(e){
+    alert('Invalid JSON: ' + e.message);
+  }
+};
+
+/* ---------- utils ---------- */
+function escapeHtml(s){ return (s==null?'':String(s)).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escapeAttr(s){ return escapeHtml(s); }
+
+render();
+</script>
+</body>
+</html>
