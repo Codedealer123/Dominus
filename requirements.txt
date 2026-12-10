@@ -1,1 +1,8 @@
 cactus-compute
+pycountry
+country_converter
+timezonefinder
+phonenumbers
+sumy
+psutil
+py-cpuinfo

@@ -1,11 +1,37 @@
 import json
+from urllib.request import urlopen
+
 import requests
+
+
+def get_current_location():
+    url = "https://ipapi.co/json/"
+
+    try:
+        with urlopen(url, timeout=5) as response:
+            data = json.load(response)
+
+        if "error" in data:
+            return None
+
+        return {
+            "city": data.get("city"),
+            "region": data.get("region"),
+            "country": data.get("country_name"),
+            "latitude": data.get("latitude"),
+            "longitude": data.get("longitude"),
+            "timezone": data.get("timezone"),
+        }
+
+    except Exception:
+        return None
+
 
 def get_weather(place):
     geo = requests.get(
         "https://geocoding-api.open-meteo.com/v1/search",
         params={"name": place, "count": 1},
-        timeout=15
+        timeout=15,
     ).json()
 
     if not geo.get("results"):
@@ -24,11 +50,11 @@ def get_weather(place):
                 "apparent_temperature",
                 "precipitation",
                 "weather_code",
-                "wind_speed_10m"
+                "wind_speed_10m",
             ],
-            "timezone": "auto"
+            "timezone": "auto",
         },
-        timeout=15
+        timeout=15,
     ).json()
 
     return {
@@ -41,11 +67,19 @@ def get_weather(place):
         "humidity": weather["current"]["relative_humidity_2m"],
         "precipitation": weather["current"]["precipitation"],
         "weather_code": weather["current"]["weather_code"],
-        "wind_speed": weather["current"]["wind_speed_10m"]
+        "wind_speed": weather["current"]["wind_speed_10m"],
     }
 
+
 def weather(location: str, prompt: str):
-    currentWeather = get_weather(location)
+    if (location != "detect"):
+        currentWeather = get_weather(location)
+    else:
+        currentLocation = get_current_location()
+        if currentLocation:
+            currentWeather = get_weather(currentLocation["city"])
+        else:
+            return "Sorry, I could not find your location."
 
     return (
         f"The current weather in {currentWeather['place']} is "
@@ -54,3 +88,8 @@ def weather(location: str, prompt: str):
         f"It feels like {currentWeather['feels_like']}°C, "
         f"with wind speeds of {currentWeather['wind_speed']} km/h."
     )
+
+
+if __name__ == "__main__":
+    thing: str = input("Enter the string: ")
+    print(weather(thing, ""))
